@@ -25,7 +25,7 @@ SECRET_KEY = 'django-insecure-!!b99_(wkmc1uog_02frsfj1o*^3@8o#8^jj$3ck_)j5l6%p8b
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['98.88.107.52', '127.0.0.1', 'localhost']
 
 
 # Application definition
@@ -80,8 +80,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': 'buildcorp_db',
-        'USER': 'postgres',
-        'PASSWORD': '123',  # Tu contraseña configurada
+        'USER': 'buildcorp_user',
+        'PASSWORD': '123',
         'HOST': 'localhost',
         'PORT': '5432',
     }
