@@ -80,8 +80,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': 'buildcorp_db',
-        'USER': 'postgres',
-        'PASSWORD': '123',  # Tu contraseña configurada
+        'USER': 'buildcorp_user',
+        'PASSWORD': '123',
         'HOST': 'localhost',
         'PORT': '5432',
     }
