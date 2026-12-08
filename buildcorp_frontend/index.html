@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BuildCorp - Panel de Control (Frontend Desacoplado)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans">
+
+    <!-- Navbar -->
+    <nav class="bg-slate-800 border-b border-slate-700 px-6 py-4 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+            <span class="bg-amber-500 text-slate-950 font-bold px-2.5 py-1 rounded text-sm">BC</span>
+            <h1 class="text-xl font-bold tracking-tight">BuildCorp <span class="text-slate-400 font-normal text-sm">| API Client JWT</span></h1>
+        </div>
+        <div id="nav-actions" class="hidden items-center gap-4">
+            <span id="api-status" class="text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-1 rounded-full">Conectado con JWT</span>
+            <button onclick="logout()" class="text-sm bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded font-medium transition">Cerrar Sesión</button>
+        </div>
+    </nav>
+
+    <main class="max-w-5xl mx-auto p-6">
+
+        <!-- Configuración de URL Backend (Útil para cambiar de localhost a API Gateway en AWS) -->
+        <div class="mb-6 bg-slate-800/60 border border-slate-700 p-4 rounded-lg flex flex-col sm:flex-row gap-3 items-center justify-between">
+            <label class="text-sm text-slate-300 font-medium">Endpoint Base API:</label>
+            <input type="text" id="api-base-url" value="http://127.0.0.1:8000" 
+                   class="w-full sm:w-96 bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-sm text-amber-400 focus:outline-none focus:border-amber-500">
+        </div>
+
+        <!-- SECCIÓN 1: LOGIN JWT -->
+        <section id="login-section" class="max-w-md mx-auto mt-12 bg-slate-800 border border-slate-700 p-8 rounded-xl shadow-xl">
+            <h2 class="text-2xl font-bold mb-2">Iniciar Sesión</h2>
+            <p class="text-slate-400 text-sm mb-6">Autenticación contra <code class="text-amber-400">/api/token/</code> para obtener Bearer Token.</p>
+            
+            <form onsubmit="login(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Usuario</label>
+                    <input type="text" id="username" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Contraseña</label>
+                    <input type="password" id="password" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:border-amber-500">
+                </div>
+                <p id="login-error" class="text-rose-400 text-sm hidden"></p>
+                <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-lg transition">
+                    Obtener Token JWT
+                </button>
+            </form>
+        </section>
+
+        <!-- SECCIÓN 2: CRUD DE HERRAMIENTAS -->
+        <section id="dashboard-section" class="hidden space-y-8">
+            
+            <!-- Formulario Crear Herramienta (POST) -->
+            <div class="bg-slate-800 border border-slate-700 p-6 rounded-xl">
+                <h3 class="text-lg font-bold mb-4 text-amber-400">+ Registrar Nueva Herramienta (POST)</h3>
+                <form onsubmit="crearHerramienta(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <input type="text" id="h-nombre" placeholder="Nombre (ej. Taladro)" required class="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm">
+                    <input type="text" id="h-codigo" placeholder="Código (ej. HER-01)" required class="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm">
+                    <input type="text" id="h-categoria" placeholder="Categoría" required class="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm">
+                    <input type="number" step="0.01" id="h-precio" placeholder="Precio/día" required class="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm">
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded px-4 py-2 text-sm transition">
+                        Guardar
+                    </button>
+                </form>
+            </div>
+
+            <!-- Tabla de Herramientas (GET / PATCH / DELETE) -->
+            <div class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-700 flex justify-between items-center">
+                    <h3 class="text-lg font-bold">Inventario de Herramientas (RDS / DB)</h3>
+                    <button onclick="cargarHerramientas()" class="text-xs bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded transition">Refrescar GET</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-950/60 text-slate-400 uppercase text-xs">
+                            <tr>
+                                <th class="px-6 py-3">Código</th>
+                                <th class="px-6 py-3">Nombre</th>
+                                <th class="px-6 py-3">Categoría</th>
+                                <th class="px-6 py-3">Precio/Día</th>
+                                <th class="px-6 py-3">Estado</th>
+                                <th class="px-6 py-3 text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-herramientas" class="divide-y divide-slate-700">
+                            <!-- Filas dinámicas -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        const getBaseUrl = () => document.getElementById('api-base-url').value.replace(/\/$/, '');
+        const getToken = () => localStorage.getItem('access_token');
+
+        // Verificar sesión al cargar
+        window.onload = () => {
+            if (getToken()) mostrarDashboard();
+        };
+
+        async function login(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const errorEl = document.getElementById('login-error');
+            errorEl.classList.add('hidden');
+
+            try {
+                const res = await fetch(`${getBaseUrl()}/api/token/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+
+                if (!res.ok) throw new Error(data.detail || 'Credenciales inválidas');
+
+                localStorage.setItem('access_token', data.access);
+                localStorage.setItem('refresh_token', data.refresh);
+                mostrarDashboard();
+            } catch (err) {
+                errorEl.textContent = err.message;
+                errorEl.classList.remove('hidden');
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('refresh_token');
+            document.getElementById('login-section').classList.remove('hidden');
+            document.getElementById('dashboard-section').classList.add('hidden');
+            document.getElementById('nav-actions').classList.add('hidden');
+            document.getElementById('nav-actions').classList.remove('flex');
+        }
+
+        function mostrarDashboard() {
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('dashboard-section').classList.remove('hidden');
+            document.getElementById('nav-actions').classList.remove('hidden');
+            document.getElementById('nav-actions').classList.add('flex');
+            cargarHerramientas();
+        }
+
+        async function cargarHerramientas() {
+            const res = await fetch(`${getBaseUrl()}/api/herramientas/`, {
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+            if (res.status === 401) return logout();
+            const herramientas = await res.json();
+
+            const tbody = document.getElementById('tabla-herramientas');
+            tbody.innerHTML = herramientas.map(h => `
+                <tr class="hover:bg-slate-700/30">
+                    <td class="px-6 py-4 font-mono text-amber-400">${h.codigo}</td>
+                    <td class="px-6 py-4 font-medium">${h.nombre}</td>
+                    <td class="px-6 py-4 text-slate-300">${h.categoria}</td>
+                    <td class="px-6 py-4">$${h.precio_alquiler_dia}</td>
+                    <td class="px-6 py-4">
+                        <span class="px-2 py-1 text-xs rounded-full bg-slate-700">${h.estado}</span>
+                    </td>
+                    <td class="px-6 py-4 text-right space-x-2">
+                        <button onclick="cambiarEstado(${h.id}, '${h.estado}')" class="text-xs bg-sky-600 hover:bg-sky-700 px-2.5 py-1 rounded">Alternar Estado (PATCH)</button>
+                        <button onclick="eliminarHerramienta(${h.id})" class="text-xs bg-rose-600 hover:bg-rose-700 px-2.5 py-1 rounded">Eliminar (DELETE)</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function crearHerramienta(e) {
+            e.preventDefault();
+            const payload = {
+                nombre: document.getElementById('h-nombre').value,
+                codigo: document.getElementById('h-codigo').value,
+                categoria: document.getElementById('h-categoria').value,
+                precio_alquiler_dia: document.getElementById('h-precio').value,
+                estado: 'DISPONIBLE'
+            };
+
+            const res = await fetch(`${getBaseUrl()}/api/herramientas/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${getToken()}`
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                e.target.reset();
+                cargarHerramientas();
+            } else {
+                const err = await res.json();
+                alert('Error al crear: ' + JSON.stringify(err));
+            }
+        }
+
+        async function cambiarEstado(id, estadoActual) {
+            const nuevoEstado = estadoActual === 'DISPONIBLE' ? 'EN_USO' : 'DISPONIBLE';
+            await fetch(`${getBaseUrl()}/api/herramientas/${id}/`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${getToken()}`
+                },
+                body: JSON.stringify({ estado: nuevoEstado })
+            });
+            cargarHerramientas();
+        }
+
+        async function eliminarHerramienta(id) {
+            if (!confirm('¿Eliminar esta herramienta?')) return;
+            await fetch(`${getBaseUrl()}/api/herramientas/${id}/`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+            cargarHerramientas();
+        }
+    </script>
+</body>
+</html>
