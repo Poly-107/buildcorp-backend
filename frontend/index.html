@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BuildCorp | Sistema de Control y Alquiler de Herramientas</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f4f6f9; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .navbar-brand-box { background: #d97706; color: #fff; font-weight: 800; padding: 2px 7px; border-radius: 4px; margin-right: 6px; font-size: 0.95rem; }
+    .kpi-card { border: none; border-radius: 8px; color: #fff; padding: 18px 16px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    .kpi-card h2 { font-size: 2.2rem; font-weight: 700; margin: 0; }
+    .kpi-card small { font-size: 0.85rem; opacity: 0.92; }
+    .bg-disp { background-color: #198754; }
+    .bg-uso { background-color: #0d6efd; }
+    .bg-mant { background-color: #fd7e14; }
+    .bg-baja { background-color: #6c757d; }
+    .sub-kpi { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px 20px; height: 100%; }
+    .sub-kpi.danger-border { border-color: #f5c2c7; }
+    .section-view { display: none; }
+    .section-view.active { display: block; }
+    .nav-link { cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <!-- Barra de Navegación Superior -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark px-3 shadow-sm">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold d-flex align-items-center" href="#dashboard" onclick="navigate('dashboard')">
+        <span class="navbar-brand-box">B</span> BuildCorp
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navMenu">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item"><a class="nav-link active" id="nav-dashboard" onclick="navigate('dashboard')">Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" id="nav-activos" onclick="navigate('activos')">Activos</a></li>
+          <li class="nav-item"><a class="nav-link" id="nav-prestamos" onclick="navigate('prestamos')">Préstamos</a></li>
+          <li class="nav-item"><a class="nav-link" id="nav-mantenimientos" onclick="navigate('mantenimientos')">Mantenimientos</a></li>
+          <li class="nav-item"><a class="nav-link" id="nav-contratistas" onclick="navigate('contratistas')">Contratistas</a></li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Configuración</a>
+            <ul class="dropdown-menu dropdown-menu-dark">
+              <li><a class="dropdown-item" href="#config" onclick="navigate('config')">Conexión API / Endpoint</a></li>
+              <li><a class="dropdown-item" href="#404" onclick="navigate('404')">Probar Vista Error 404</a></li>
+            </ul>
+          </li>
+        </ul>
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-outline-warning btn-sm" onclick="navigate('dashboard')">
+            Alertas <span class="badge bg-danger" id="badge-alertas">0</span>
+          </button>
+          <span class="text-light small px-2" id="nav-user">Sin sesión</span>
+          <button class="btn btn-light btn-sm fw-semibold" id="btn-auth" data-bs-toggle="modal" data-bs-target="#loginModal">Iniciar sesión</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Contenedor Principal -->
+  <div class="container my-4">
+
+    <!-- Alerta de Sesión -->
+    <div id="auth-banner" class="alert alert-warning d-flex justify-content-between align-items-center shadow-sm">
+      <div><strong>Sesión no iniciada:</strong> Inicia sesión con tus credenciales JWT para sincronizar con el Backend AWS.</div>
+      <button class="btn btn-dark btn-sm" data-bs-toggle="modal" data-bs-target="#loginModal">Conectar ahora</button>
+    </div>
+
+    <!-- VISTA 1: DASHBOARD -->
+    <div id="view-dashboard" class="section-view active">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="fw-bold m-0">Panel de control</h3>
+        <button class="btn btn-outline-secondary btn-sm" onclick="cargarTodo()">Actualizar datos</button>
+      </div>
+
+      <!-- 4 Tarjetas de Estado de Herramientas -->
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3"><div class="kpi-card bg-disp"><h2 id="kpi-disp">0</h2><small>Disponible</small></div></div>
+        <div class="col-6 col-md-3"><div class="kpi-card bg-uso"><h2 id="kpi-uso">0</h2><small>En Uso</small></div></div>
+        <div class="col-6 col-md-3"><div class="kpi-card bg-mant"><h2 id="kpi-mant">0</h2><small>Mantenimiento</small></div></div>
+        <div class="col-6 col-md-3"><div class="kpi-card bg-baja"><h2 id="kpi-baja">0</h2><small>Dado de Baja</small></div></div>
+      </div>
+
+      <!-- 3 Sub-tarjetas Operativas -->
+      <div class="row g-3 mb-4">
+        <div class="col-md-4">
+          <div class="sub-kpi">
+            <div class="text-muted small">Préstamos vigentes</div>
+            <h3 class="fw-bold my-1" id="kpi-vigentes">0</h3>
+            <button class="btn btn-warning btn-sm fw-semibold mt-1" onclick="navigate('prestamos')">+ Entregar herramienta</button>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="sub-kpi danger-border">
+            <div class="text-muted small">Préstamos morosos</div>
+            <h3 class="fw-bold text-danger my-1" id="kpi-morosos">0</h3>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="sub-kpi danger-border">
+            <div class="text-muted small">Contratistas bloqueados</div>
+            <h3 class="fw-bold text-danger my-1" id="kpi-bloqueados">0</h3>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dos Columnas: Morosidad y Mantenimientos Pendientes -->
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold text-danger">Morosidad en devoluciones</div>
+            <div class="card-body p-0">
+              <ul class="list-group list-group-flush" id="lista-morosidad">
+                <li class="list-group-item text-muted small">Sin préstamos atrasados.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-bold text-secondary">Mantenimientos pendientes</div>
+            <div class="card-body p-0">
+              <ul class="list-group list-group-flush" id="lista-mant-pendientes">
+                <li class="list-group-item text-muted small">Sin mantenimientos pendientes.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alertas Recientes -->
+      <div class="card shadow-sm">
+        <div class="card-header bg-white fw-bold">Alertas recientes del sistema</div>
+        <ul class="list-group list-group-flush" id="lista-alertas">
+          <li class="list-group-item text-muted small">No hay alertas activas.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- VISTA 2: ACTIVOS (HERRAMIENTAS) -->
+    <div id="view-activos" class="section-view">
+      <h3 class="fw-bold mb-3">Gestión de Activos y Herramientas</h3>
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">+ Registrar Nueva Herramienta</div>
+        <div class="card-body">
+          <form id="form-herramienta" class="row g-2">
+            <div class="col-md-3"><input type="text" id="h-nombre" class="form-control" placeholder="Nombre (ej. Taladro)" required></div>
+            <div class="col-md-2"><input type="text" id="h-codigo" class="form-control" placeholder="Código (HER-02)" required></div>
+            <div class="col-md-2"><input type="text" id="h-categoria" class="form-control" placeholder="Categoría" required></div>
+            <div class="col-md-2"><input type="number" id="h-precio" class="form-control" placeholder="Precio/día" required></div>
+            <div class="col-md-2">
+              <select id="h-estado" class="form-select">
+                <option value="DISPONIBLE">Disponible</option>
+                <option value="EN_USO">En Uso</option>
+                <option value="MANTENIMIENTO">Mantenimiento</option>
+                <option value="BAJA">Dado de Baja</option>
+              </select>
+            </div>
+            <div class="col-md-1 d-grid"><button type="submit" class="btn btn-success">Guardar</button></div>
+          </form>
+        </div>
+      </div>
+      <div class="card shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Precio/Día</th><th>Estado</th><th>Acciones</th></tr>
+            </thead>
+            <tbody id="tabla-herramientas"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISTA 3: PRÉSTAMOS -->
+    <div id="view-prestamos" class="section-view">
+      <h3 class="fw-bold mb-3">Control de Préstamos y Entregas</h3>
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">+ Entregar Herramienta a Contratista</div>
+        <div class="card-body">
+          <form id="form-prestamo" class="row g-2">
+            <div class="col-md-3">
+              <select id="p-herramienta" class="form-select" required><option value="">Seleccionar herramienta...</option></select>
+            </div>
+            <div class="col-md-3">
+              <select id="p-contratista" class="form-select" required><option value="">Seleccionar contratista...</option></select>
+            </div>
+            <div class="col-md-2"><input type="date" id="p-fecha" class="form-control" required title="Fecha devolución estimada"></div>
+            <div class="col-md-3"><input type="text" id="p-obs" class="form-control" placeholder="Observaciones / Firma digital"></div>
+            <div class="col-md-1 d-grid"><button type="submit" class="btn btn-warning fw-semibold">Entregar</button></div>
+          </form>
+        </div>
+      </div>
+      <div class="card shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr><th>ID</th><th>Herramienta</th><th>Contratista</th><th>Fecha Entrega</th><th>Devolución Est.</th><th>Estado</th><th>Acción</th></tr>
+            </thead>
+            <tbody id="tabla-prestamos"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISTA 4: MANTENIMIENTOS -->
+    <div id="view-mantenimientos" class="section-view">
+      <h3 class="fw-bold mb-3">Mantenimientos Preventivos y Correctivos</h3>
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">+ Programar Mantenimiento</div>
+        <div class="card-body">
+          <form id="form-mantenimiento" class="row g-2">
+            <div class="col-md-3">
+              <select id="m-herramienta" class="form-select" required><option value="">Seleccionar herramienta...</option></select>
+            </div>
+            <div class="col-md-2"><input type="date" id="m-fecha" class="form-control" required></div>
+            <div class="col-md-4"><input type="text" id="m-desc" class="form-control" placeholder="Descripción (ej. Cambio de carbones)" required></div>
+            <div class="col-md-2"><input type="number" id="m-costo" class="form-control" placeholder="Costo ($)" value="0" required></div>
+            <div class="col-md-1 d-grid"><button type="submit" class="btn btn-primary">Agendar</button></div>
+          </form>
+        </div>
+      </div>
+      <div class="card shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr><th>Herramienta</th><th>Fecha Programada</th><th>Descripción</th><th>Costo</th><th>Estado</th><th>Acción</th></tr>
+            </thead>
+            <tbody id="tabla-mantenimientos"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISTA 5: CONTRATISTAS -->
+    <div id="view-contratistas" class="section-view">
+      <h3 class="fw-bold mb-3">Directorio de Empresas y Contratistas</h3>
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">+ Registrar Empresa Contratista</div>
+        <div class="card-body">
+          <form id="form-contratista" class="row g-2">
+            <div class="col-md-3"><input type="text" id="c-empresa" class="form-control" placeholder="Nombre Empresa" required></div>
+            <div class="col-md-2"><input type="text" id="c-rut" class="form-control" placeholder="RUT (76.123.456-7)" required></div>
+            <div class="col-md-2"><input type="text" id="c-contacto" class="form-control" placeholder="Contacto" required></div>
+            <div class="col-md-2"><input type="email" id="c-correo" class="form-control" placeholder="Correo" required></div>
+            <div class="col-md-2"><input type="text" id="c-telefono" class="form-control" placeholder="Teléfono" required></div>
+            <div class="col-md-1 d-grid"><button type="submit" class="btn btn-success">Guardar</button></div>
+          </form>
+        </div>
+      </div>
+      <div class="card shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr><th>Empresa</th><th>RUT</th><th>Contacto</th><th>Correo</th><th>Teléfono</th><th>Estado</th><th>Acción</th></tr>
+            </thead>
+            <tbody id="tabla-contratistas"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISTA 6: CONFIGURACIÓN -->
+    <div id="view-config" class="section-view">
+      <h3 class="fw-bold mb-3">Configuración de Arquitectura Desacoplada</h3>
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <label class="form-label fw-semibold">URL Base del Backend (EC2 + Gunicorn + DRF)</label>
+          <div class="input-group mb-3" style="max-width: 520px;">
+            <input type="text" id="api-url" class="form-control" value="http://98.88.107.52:8000">
+            <button class="btn btn-dark" onclick="guardarApiUrl()">Guardar URL</button>
+          </div>
+          <p class="text-muted small mb-0">Frontend servido desde Nginx en EC2 (<code>32.195.125.5:8080</code>) consumiendo API REST con autenticación JWT.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISTA 7: ERROR 404 PERSONALIZADO -->
+    <div id="view-404" class="section-view">
+      <div class="text-center py-5 my-4 bg-white rounded shadow-sm border">
+        <div class="display-1 fw-bold text-warning">404</div>
+        <h2 class="fw-bold mt-2">Ruta o Recurso No Encontrado</h2>
+        <p class="text-muted mx-auto" style="max-width: 480px;">
+          La página o módulo solicitado no existe en el portal de <strong>BuildCorp</strong> o fue movido durante la migración a la nube AWS.
+        </p>
+        <button class="btn btn-dark mt-2 px-4" onclick="navigate('dashboard')">Volver al Panel de Control</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Modal de Login JWT -->
+  <div class="modal fade" id="loginModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header bg-dark text-white">
+          <h5 class="modal-title">Autenticación JWT - BuildCorp</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="form-login">
+            <div class="mb-3">
+              <label class="form-label">Usuario</label>
+              <input type="text" id="login-user" class="form-control" value="admin" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Contraseña</label>
+              <input type="password" id="login-pass" class="form-control" required>
+            </div>
+            <div id="login-error" class="text-danger small mb-2"></div>
+            <button type="submit" class="btn btn-warning w-100 fw-bold">Obtener Token JWT</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    let API_BASE = localStorage.getItem('bc_api') || 'http://98.88.107.52:8000';
+    let TOKEN = localStorage.getItem('bc_token') || '';
+    let USERNAME = localStorage.getItem('bc_user') || '';
+
+    let state = { herramientas: [], contratistas: [], prestamos: [], mantenimientos: [] };
+
+    document.getElementById('api-url').value = API_BASE;
+
+    function guardarApiUrl() {
+      API_BASE = document.getElementById('api-url').value.replace(/\/$/, '');
+      localStorage.setItem('bc_api', API_BASE);
+      alert('URL de API actualizada.');
+      cargarTodo();
+    }
+
+    function navigate(route) {
+      const valid = ['dashboard', 'activos', 'prestamos', 'mantenimientos', 'contratistas', 'config', '404'];
+      const target = valid.includes(route) ? route : '404';
+      document.querySelectorAll('.section-view').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-link').forEach(el => el.classList.remove('active'));
+      document.getElementById('view-' + target).classList.add('active');
+      const navEl = document.getElementById('nav-' + target);
+      if (navEl) navEl.classList.add('active');
+      window.location.hash = target;
+    }
+
+    window.addEventListener('hashchange', () => {
+      const hash = window.location.hash.replace('#', '');
+      if (hash) navigate(hash);
+    });
+
+    function updateAuthUI() {
+      const banner = document.getElementById('auth-banner');
+      const navUser = document.getElementById('nav-user');
+      const btnAuth = document.getElementById('btn-auth');
+      if (TOKEN) {
+        banner.classList.add('d-none');
+        navUser.textContent = USERNAME || 'admin';
+        btnAuth.textContent = 'Salir';
+        btnAuth.removeAttribute('data-bs-toggle');
+        btnAuth.onclick = () => {
+          localStorage.removeItem('bc_token');
+          localStorage.removeItem('bc_user');
+          TOKEN = '';
+          location.reload();
+        };
+      }
+    }
+
+    async function apiFetch(endpoint, options = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (TOKEN) headers['Authorization'] = `Bearer ${TOKEN}`;
+      const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+      if (res.status === 401) {
+        localStorage.removeItem('bc_token');
+        TOKEN = '';
+        document.getElementById('auth-banner').classList.remove('d-none');
+        throw new Error('Token expirado o no autorizado');
+      }
+      if (res.status === 204) return null;
+      const data = await res.json();
+      if (!res.ok) throw new Error(JSON.stringify(data));
+      return data;
+    }
+
+    document.getElementById('form-login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('login-user').value;
+      const password = document.getElementById('login-pass').value;
+      document.getElementById('login-error').textContent = '';
+      try {
+        const res = await fetch(`${API_BASE}/api/token/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Credenciales incorrectas');
+        TOKEN = data.access;
+        USERNAME = username;
+        localStorage.setItem('bc_token', TOKEN);
+        localStorage.setItem('bc_user', USERNAME);
+        bootstrap.Modal.getInstance(document.getElementById('loginModal')).hide();
+        updateAuthUI();
+        cargarTodo();
+      } catch (err) {
+        document.getElementById('login-error').textContent = err.message;
+      }
+    });
+
+    async function cargarTodo() {
+      if (!TOKEN) return;
+      try {
+        const [h, c, p, m] = await Promise.all([
+          apiFetch('/api/herramientas/'),
+          apiFetch('/api/contratistas/'),
+          apiFetch('/api/prestamos/'),
+          apiFetch('/api/mantenimientos/')
+        ]);
+        state = { herramientas: h, contratistas: c, prestamos: p, mantenimientos: m };
+        renderAll();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function badgeEstado(estado) {
+      const map = { DISPONIBLE: 'success', EN_USO: 'primary', MANTENIMIENTO: 'warning text-dark', BAJA: 'secondary' };
+      return `<span class="badge bg-${map[estado] || 'secondary'}">${estado}</span>`;
+    }
+
+    function renderAll() {
+      const hoy = new Date().toISOString().split('T')[0];
+      const hMap = Object.fromEntries(state.herramientas.map(x => [x.id, x]));
+      const cMap = Object.fromEntries(state.contratistas.map(x => [x.id, x]));
+
+      // KPIs
+      document.getElementById('kpi-disp').textContent = state.herramientas.filter(x => x.estado === 'DISPONIBLE').length;
+      document.getElementById('kpi-uso').textContent = state.herramientas.filter(x => x.estado === 'EN_USO').length;
+      document.getElementById('kpi-mant').textContent = state.herramientas.filter(x => x.estado === 'MANTENIMIENTO').length;
+      document.getElementById('kpi-baja').textContent = state.herramientas.filter(x => x.estado === 'BAJA').length;
+
+      const vigentes = state.prestamos.filter(x => !x.devuelto);
+      const morosos = vigentes.filter(x => x.fecha_devolucion_estimada < hoy);
+      const bloqueados = state.contratistas.filter(x => x.es_moroso);
+      const mantPend = state.mantenimientos.filter(x => !x.realizado);
+
+      document.getElementById('kpi-vigentes').textContent = vigentes.length;
+      document.getElementById('kpi-morosos').textContent = morosos.length;
+      document.getElementById('kpi-bloqueados').textContent = bloqueados.length;
+
+      // Listas Dashboard
+      const ulMor = document.getElementById('lista-morosidad');
+      ulMor.innerHTML = morosos.length ? morosos.map(p => {
+        const h = hMap[p.herramienta] || { codigo: '?', nombre: '' };
+        const c = cMap[p.contratista] || { nombre_empresa: 'Contratista' };
+        return `<li class="list-group-item d-flex justify-content-between align-items-center">
+          <div><strong>${h.codigo}</strong> · ${c.nombre_empresa}<br><small class="text-danger">Venció el ${p.fecha_devolucion_estimada}</small></div>
+          <button class="btn btn-outline-secondary btn-sm" onclick="recibirPrestamo(${p.id}, ${p.herramienta})">Recibir</button>
+        </li>`;
+      }).join('') : '<li class="list-group-item text-muted small">Sin préstamos atrasados.</li>';
+
+      const ulMant = document.getElementById('lista-mant-pendientes');
+      ulMant.innerHTML = mantPend.length ? mantPend.map(m => {
+        const h = hMap[m.herramienta] || { codigo: '?', nombre: '' };
+        return `<li class="list-group-item d-flex justify-content-between align-items-center">
+          <div><strong>${h.codigo}</strong> · ${m.descripcion}<br><small class="text-muted">Programado: ${m.fecha_programada}</small></div>
+          <button class="btn btn-outline-secondary btn-sm" onclick="completarMant(${m.id}, ${m.herramienta})">Completar</button>
+        </li>`;
+      }).join('') : '<li class="list-group-item text-muted small">Sin mantenimientos pendientes.</li>';
+
+      // Alertas combinadas
+      let alertas = [];
+      mantPend.forEach(m => {
+        const h = hMap[m.herramienta] || { codigo: '?' };
+        alertas.push(`<li class="list-group-item"><span class="badge bg-warning text-dark me-2">Mantenimiento requerido</span><strong>${h.codigo}</strong> requiere mantenimiento (${m.fecha_programada}).</li>`);
+      });
+      bloqueados.forEach(c => {
+        alertas.push(`<li class="list-group-item"><span class="badge bg-warning text-dark me-2">Bloqueo de contratista</span><strong>${c.nombre_empresa}</strong> está marcado como moroso.</li>`);
+      });
+      morosos.forEach(p => {
+        const h = hMap[p.herramienta] || { codigo: '?' };
+        const c = cMap[p.contratista] || { nombre_empresa: '' };
+        alertas.push(`<li class="list-group-item"><span class="badge bg-warning text-dark me-2">Morosidad en devolución</span><strong>${c.nombre_empresa}</strong> no devolvió ${h.codigo} (comprometido para ${p.fecha_devolucion_estimada}).</li>`);
+      });
+      document.getElementById('badge-alertas').textContent = alertas.length;
+      document.getElementById('lista-alertas').innerHTML = alertas.length ? alertas.join('') : '<li class="list-group-item text-muted small">No hay alertas activas.</li>';
+
+      // Tabla Herramientas
+      document.getElementById('tabla-herramientas').innerHTML = state.herramientas.map(h => `
+        <tr>
+          <td class="fw-bold text-warning">${h.codigo}</td>
+          <td>${h.nombre}</td>
+          <td>${h.categoria}</td>
+          <td>$${h.precio_alquiler_dia}</td>
+          <td>${badgeEstado(h.estado)}</td>
+          <td><button class="btn btn-outline-danger btn-sm" onclick="eliminarItem('/api/herramientas/${h.id}/')">Eliminar</button></td>
+        </tr>`).join('');
+
+      // Selects Formularios
+      document.getElementById('p-herramienta').innerHTML = '<option value="">Herramienta disponible...</option>' +
+        state.herramientas.filter(h => h.estado === 'DISPONIBLE').map(h => `<option value="${h.id}">${h.codigo} - ${h.nombre}</option>`).join('');
+      document.getElementById('m-herramienta').innerHTML = '<option value="">Seleccionar herramienta...</option>' +
+        state.herramientas.map(h => `<option value="${h.id}">${h.codigo} - ${h.nombre}</option>`).join('');
+      document.getElementById('p-contratista').innerHTML = '<option value="">Contratista habilitado...</option>' +
+        state.contratistas.filter(c => !c.es_moroso).map(c => `<option value="${c.id}">${c.nombre_empresa} (${c.rut})</option>`).join('');
+
+      // Tabla Préstamos
+      document.getElementById('tabla-prestamos').innerHTML = state.prestamos.map(p => {
+        const h = hMap[p.herramienta] || { codigo: '?', nombre: '' };
+        const c = cMap[p.contratista] || { nombre_empresa: '' };
+        const st = p.devuelto ? '<span class="badge bg-success">Devuelto</span>' :
+          (p.fecha_devolucion_estimada < hoy ? '<span class="badge bg-danger">Moroso</span>' : '<span class="badge bg-primary">Vigente</span>');
+        return `<tr>
+          <td>#${p.id}</td>
+          <td><strong>${h.codigo}</strong> - ${h.nombre}</td>
+          <td>${c.nombre_empresa}</td>
+          <td>${p.fecha_prestamo ? p.fecha_prestamo.split('T')[0] : '-'}</td>
+          <td>${p.fecha_devolucion_estimada}</td>
+          <td>${st}</td>
+          <td>${!p.devuelto ? `<button class="btn btn-sm btn-outline-success" onclick="recibirPrestamo(${p.id}, ${p.herramienta})">Recibir</button>` : '-'}</td>
+        </tr>`;
+      }).join('');
+
+      // Tabla Mantenimientos
+      document.getElementById('tabla-mantenimientos').innerHTML = state.mantenimientos.map(m => {
+        const h = hMap[m.herramienta] || { codigo: '?', nombre: '' };
+        return `<tr>
+          <td><strong>${h.codigo}</strong> - ${h.nombre}</td>
+          <td>${m.fecha_programada}</td>
+          <td>${m.descripcion}</td>
+          <td>$${m.costo}</td>
+          <td>${m.realizado ? '<span class="badge bg-success">Completado</span>' : '<span class="badge bg-warning text-dark">Pendiente</span>'}</td>
+          <td>${!m.realizado ? `<button class="btn btn-sm btn-outline-primary" onclick="completarMant(${m.id}, ${m.herramienta})">Completar</button>` : '-'}</td>
+        </tr>`;
+      }).join('');
+
+      // Tabla Contratistas
+      document.getElementById('tabla-contratistas').innerHTML = state.contratistas.map(c => `
+        <tr>
+          <td class="fw-semibold">${c.nombre_empresa}</td>
+          <td>${c.rut}</td>
+          <td>${c.contacto}</td>
+          <td>${c.correo}</td>
+          <td>${c.telefono}</td>
+          <td>${c.es_moroso ? '<span class="badge bg-danger">Bloqueado / Moroso</span>' : '<span class="badge bg-success">Activo</span>'}</td>
+          <td>
+            <button class="btn btn-sm btn-outline-${c.es_moroso ? 'success' : 'warning'}" onclick="toggleMoroso(${c.id}, ${!c.es_moroso})">
+              ${c.es_moroso ? 'Desbloquear' : 'Bloquear'}
+            </button>
+          </td>
+        </tr>`).join('');
+    }
+
+    // Acciones CRUD
+    document.getElementById('form-herramienta').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await apiFetch('/api/herramientas/', {
+        method: 'POST',
+        body: JSON.stringify({
+          nombre: document.getElementById('h-nombre').value,
+          codigo: document.getElementById('h-codigo').value,
+          categoria: document.getElementById('h-categoria').value,
+          precio_alquiler_dia: document.getElementById('h-precio').value,
+          estado: document.getElementById('h-estado').value
+        })
+      });
+      e.target.reset();
+      cargarTodo();
+    });
+
+    document.getElementById('form-contratista').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await apiFetch('/api/contratistas/', {
+        method: 'POST',
+        body: JSON.stringify({
+          nombre_empresa: document.getElementById('c-empresa').value,
+          rut: document.getElementById('c-rut').value,
+          contacto: document.getElementById('c-contacto').value,
+          correo: document.getElementById('c-correo').value,
+          telefono: document.getElementById('c-telefono').value
+        })
+      });
+      e.target.reset();
+      cargarTodo();
+    });
+
+    document.getElementById('form-prestamo').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const hId = document.getElementById('p-herramienta').value;
+      await apiFetch('/api/prestamos/', {
+        method: 'POST',
+        body: JSON.stringify({
+          herramienta: hId,
+          contratista: document.getElementById('p-contratista').value,
+          fecha_devolucion_estimada: document.getElementById('p-fecha').value,
+          observaciones: document.getElementById('p-obs').value
+        })
+      });
+      await apiFetch(`/api/herramientas/${hId}/`, { method: 'PATCH', body: JSON.stringify({ estado: 'EN_USO' }) });
+      e.target.reset();
+      cargarTodo();
+    });
+
+    document.getElementById('form-mantenimiento').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const hId = document.getElementById('m-herramienta').value;
+      await apiFetch('/api/mantenimientos/', {
+        method: 'POST',
+        body: JSON.stringify({
+          herramienta: hId,
+          fecha_programada: document.getElementById('m-fecha').value,
+          descripcion: document.getElementById('m-desc').value,
+          costo: document.getElementById('m-costo').value
+        })
+      });
+      await apiFetch(`/api/herramientas/${hId}/`, { method: 'PATCH', body: JSON.stringify({ estado: 'MANTENIMIENTO' }) });
+      e.target.reset();
+      cargarTodo();
+    });
+
+    async function recibirPrestamo(id, hId) {
+      await apiFetch(`/api/prestamos/${id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ devuelto: true, fecha_devolucion_real: new Date().toISOString() })
+      });
+      await apiFetch(`/api/herramientas/${hId}/`, { method: 'PATCH', body: JSON.stringify({ estado: 'DISPONIBLE' }) });
+      cargarTodo();
+    }
+
+    async function completarMant(id, hId) {
+      await apiFetch(`/api/mantenimientos/${id}/`, { method: 'PATCH', body: JSON.stringify({ realizado: true }) });
+      await apiFetch(`/api/herramientas/${hId}/`, { method: 'PATCH', body: JSON.stringify({ estado: 'DISPONIBLE' }) });
+      cargarTodo();
+    }
+
+    async function toggleMoroso(id, estado) {
+      await apiFetch(`/api/contratistas/${id}/`, { method: 'PATCH', body: JSON.stringify({ es_moroso: estado }) });
+      cargarTodo();
+    }
+
+    async function eliminarItem(url) {
+      if (!confirm('¿Eliminar este registro?')) return;
+      await apiFetch(url, { method: 'DELETE' });
+      cargarTodo();
+    }
+
+    // Configurar página 404 personalizada en Nginx si se accede a ruta desconocida
+    updateAuthUI();
+    if (window.location.hash) navigate(window.location.hash.replace('#', ''));
+    cargarTodo();
+  </script>
+</body>
+</html>
